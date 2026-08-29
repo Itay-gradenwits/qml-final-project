@@ -1,0 +1,7 @@
+skills-lock.json
+resources
+.venv
+.claude
+.agents
+results
+.DS_Store

@@ -1,0 +1,10 @@
+{
+  "num_examples": 16000,
+  "seq_length": 40,
+  "train_split": 0.25,
+  "seed": 42,
+  "classes": [
+    0,
+    3
+  ]
+}

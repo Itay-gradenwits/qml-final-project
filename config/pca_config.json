@@ -1,0 +1,7 @@
+{
+  "train_in": "data/mnist1d-40-03-raw-train.csv",
+  "test_in": "data/mnist1d-40-03-raw-test.csv",
+  "train_out": "data/mnist1d-40-03-pca10-train.csv",
+  "test_out": "data/mnist1d-40-03-pca10-test.csv",
+  "n_components": 10
+}
