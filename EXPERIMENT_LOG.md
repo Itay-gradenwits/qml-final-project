@@ -296,37 +296,7 @@ PCA-10 run. Earlier trials preserved as `dd_20f_*`, `dd_40f_bin03_*`,
 
 ---
 
-## QNN design — decisions so far (discussion, no code yet)
+## QNN design
 
-**Settled:**
-- **10 qubits** (PCA-10 input). Each 5 qubits dropped is ~32× less simulation; 40
-  qubits was never feasible.
-- **Complexity knob = number of data re-uploading blocks.** Stacking trainable layers
-  after a *single* encoding only re-weights coefficients within a fixed frequency
-  spectrum, so capacity saturates. Re-uploading grows the spectrum itself.
-- **Local readout** — a single ⟨Z⟩ on one qubit, not a global observable. This is the
-  main barren-plateau defence; global cost functions plateau even at constant depth.
-  Binary classification is what makes a one-qubit readout possible.
-- **Initialize near identity** (identity-block or small-angle Gaussian), matters most
-  at the large-block end of the sweep.
-
-**Open:**
-1. Capacity axis: raw parameter count, or effective dimension (Fisher-information
-   based)? Affects what to record during the sweep, so decide before running.
-2. Framework: PennyLane is the default; `lightning.qubit` with adjoint
-   differentiation matters for speed.
-3. **Gradient-variance diagnostic.** A barren plateau looks exactly like
-   underfitting — train error stays high, no interpolation, no peak, and you wrongly
-   conclude "QNNs don't show double descent". Measure Var[∂C/∂θ] across random inits
-   at each block count; if it decays exponentially, results past that point are an
-   optimization failure, not a generalization result.
-4. Target: threshold at ~4000 params (= N). At 10 qubits and ~20 params/block that is
-   ~200 blocks — likely still too deep. May need to revisit N, or accept the QNN runs
-   at a smaller N than the NN baseline.
-
-**Note on citations:** the barren-plateau literature referenced in discussion
-(McClean 2018; Cerezo 2021 local vs global cost; Pesah 2021 QCNN; Holmes 2022
-expressibility–trainability; Grant 2019 initialization; Schuld/Sweke/Meyer 2021 data
-encoding and Fourier spectra; Pérez-Salinas 2020 re-uploading; Abbas 2021 effective
-dimension) was cited from model memory, not looked up. **Verify author/year before
-using any of it in the report.**
+Moved to [QNN_DESIGN.md](QNN_DESIGN.md) — the settled circuit design, gradient-logging
+plan, build order, and risks.
