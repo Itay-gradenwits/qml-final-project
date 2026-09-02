@@ -9,8 +9,8 @@ import torch.nn as nn
 from torch.utils.data import TensorDataset, DataLoader
 
 ROOT = Path(__file__).resolve().parent.parent
-TRAIN_CSV = ROOT / "data" / "mnist1d-40-03-pca10-train.csv"
-TEST_CSV = ROOT / "data" / "mnist1d-40-03-pca10-test.csv"
+TRAIN_CSV = ROOT / "data" / "mnist1d-40-03-pca10s-train.csv"
+TEST_CSV = ROOT / "data" / "mnist1d-40-03-pca10s-test.csv"
 N_CLASSES = 2
 HIDDEN_SIZES = np.unique(np.concatenate([
     np.geomspace(2, 300, 20, dtype=int),      # original grid, keeps comparability
@@ -67,31 +67,74 @@ def fit(model, data, n_epoch=N_EPOCH):
         return err(x, y), err(x_test, y_test), loss_fn(model(x), y).item()
 
 
-def run_sweep(label_noise=True):
-    """Sweep hidden sizes, recording train/test error to a CSV."""
+def grad_stats(build_model, size, data, n_init=100, batch=100):
+    """Gradient variance over random inits, WITHOUT training.
+
+    A barren plateau is a property of the landscape, not the trajectory: if the
+    gradient at a random point is ~0, the optimizer never moves. Mean is ~0 by
+    symmetry, so variance is what measures typical magnitude. Exponential decay
+    of this in `size` means results past that point are an optimization failure,
+    not a capacity result.
+    """
+    x, y = torch.tensor(data["x"][:batch]), torch.tensor(data["y"][:batch])
+    loss_fn = nn.CrossEntropyLoss()
+
+    grads = []
+    for i in range(n_init):
+        torch.manual_seed(10_000 + i)
+        model = build_model(size, data["x"].shape[1])
+        loss_fn(model(x), y).backward()
+        grads.append(torch.cat([p.grad.flatten() for p in model.parameters()]))
+
+    g = torch.stack(grads)
+    return g[:, 0].var().item(), g.var(0).mean().item()
+
+
+def mean_abs_grad(model, data, batch=100):
+    """Mean |gradient| after training: distinguishes 'still learning' from 'stuck'."""
+    model.zero_grad()
+    x, y = torch.tensor(data["x"][:batch]), torch.tensor(data["y"][:batch])
+    nn.CrossEntropyLoss()(model(x), y).backward()
+    return torch.cat([p.grad.flatten() for p in model.parameters()]).abs().mean().item()
+
+
+def run_sweep(label_noise=True, build_model=get_model, sizes=HIDDEN_SIZES,
+              tag="nn", log_grads=False):
+    """Sweep model sizes, recording train/test error to a CSV."""
     data = load()
     if label_noise:
         data = add_label_noise(data)
 
-    out = ROOT / "results" / f"double_descent_nn_{'noisy' if label_noise else 'clean'}.csv"
+    name = f"double_descent_{tag}_{'noisy' if label_noise else 'clean'}.csv"
+    out = ROOT / "results" / name
     out.parent.mkdir(exist_ok=True)
 
     with open(out, "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["hidden_size", "n_params", "train_err", "test_err",
-                         "train_loss"])
+                         "train_loss", "grad_var_0", "grad_var_mean",
+                         "final_grad"])
 
-        for h in HIDDEN_SIZES:
+        for h in sizes:
+            gv0, gvm = grad_stats(build_model, int(h), data) if log_grads else ("", "")
+
             torch.manual_seed(SEED + int(h))
-            model = get_model(int(h), data["x"].shape[1])
+            model = build_model(int(h), data["x"].shape[1])
             train_err, test_err, train_loss = fit(model, data)
             n_params = sum(p.numel() for p in model.parameters())
+            fg = mean_abs_grad(model, data)
 
             writer.writerow([h, n_params, f"{train_err:.2f}", f"{test_err:.2f}",
-                             f"{train_loss:.6f}"])
+                             f"{train_loss:.6f}",
+                             f"{gv0:.3e}" if log_grads else "",
+                             f"{gvm:.3e}" if log_grads else "",
+                             f"{fg:.3e}"])
             f.flush()  # written after every model, so a crash keeps the results
-            print(f"h={h:3d} params={n_params:6d} train={train_err:5.2f} "
-                  f"test={test_err:5.2f} loss={train_loss:.2e}")
+            print(f"h={h:4d} params={n_params:6d} train={train_err:5.2f} "
+                  f"test={test_err:5.2f} loss={train_loss:.2e} "
+                  f"gvar={gv0:.2e} fgrad={fg:.2e}" if log_grads else
+                  f"h={h:4d} params={n_params:6d} train={train_err:5.2f} "
+                  f"test={test_err:5.2f} loss={train_loss:.2e} fgrad={fg:.2e}")
     return out
 
 
