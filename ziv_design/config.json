@@ -1,0 +1,33 @@
+{
+  "n_qubits": 10,
+  "n_classes": 2,
+
+  "blocks": [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 200],
+  "pilot_blocks": [1, 4, 16, 64],
+  "hidden_sizes": [2, 4, 6, 9, 13, 19, 27, 39, 56, 81, 116, 167, 240, 300, 500],
+
+  "label_noise": 0.27,
+  "noise_seed": 0,
+  "clip_sigma": 3.0,
+
+  "n_epoch": 500,
+  "batch_size": 500,
+  "qnn_optimizer": "adam",
+  "qnn_lr": 0.01,
+  "nn_optimizer": "sgd",
+  "nn_lr": 0.01,
+  "nn_momentum": 0.9,
+  "beta_init": 1.0,
+
+  "seeds": [0, 1, 2],
+  "dtype": "complex64",
+  "checkpoint_blocks": true,
+  "grad_trace_every": 25,
+
+  "grad_probe_inits": 100,
+  "grad_probe_samples": 512,
+  "grad_probe_dtype": "complex128",
+
+  "train_csv": "../data/mnist1d-40-03-pca10-train.csv",
+  "test_csv": "../data/mnist1d-40-03-pca10-test.csv"
+}
