@@ -128,6 +128,25 @@ def test_b1_is_additive():
     print("ok  B=1 is the average of ten single-feature functions")
 
 
+def test_direct_mean_readout_matches_all_local_observables():
+    """The optimized scalar readout must equal mean_j <Z_j> exactly."""
+    n, nb = 5, 3
+    torch.manual_seed(19)
+    m = QNN(n, nb, dtype="complex128", use_checkpoint=False)
+    x = torch.rand(7, n, dtype=torch.float64) * 2 * math.pi - math.pi
+    with torch.no_grad():
+        m.beta.fill_(1.0)
+        got = m(x)[:, 0]
+        psi = torch.zeros(7, 2 ** n, dtype=torch.complex128)
+        psi[:, 0] = 1.0
+        enc = [ry_matrix(x[:, q], torch.complex128) for q in range(n)]
+        for b in range(nb):
+            psi = m._block(psi, m.theta[b], enc, b < nb - 1)
+        want = expect_z(psi, m.signs).mean(dim=1)
+    assert torch.allclose(got, want, atol=1e-12)
+    print("ok  direct mean-Z readout matches all local observables")
+
+
 def test_no_dead_parameters():
     """The whole point of the local-sum readout: no parameter is absent from the loss."""
     loss_fn = nn.CrossEntropyLoss()
@@ -242,6 +261,7 @@ def test_param_count():
 if __name__ == "__main__":
     for fn in [test_norm_preserved, test_single_qubit_analytic,
                test_against_brute_force, test_b1_is_additive,
+               test_direct_mean_readout_matches_all_local_observables,
                test_no_dead_parameters, test_z0_readout_reproduces_the_lightcone_table,
                test_checkpointing_is_transparent,
                test_param_count, test_can_overfit_tiny]:

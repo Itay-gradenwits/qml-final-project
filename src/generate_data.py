@@ -66,6 +66,7 @@ def main():
     x, x_test, y, y_test = generate(config)
     
     data_dir = PROJECT_ROOT / "data"
+    data_dir.mkdir(exist_ok=True)
     tag = f"{x.shape[1]}-{''.join(str(c) for c in config['classes'])}"
 
     write_csv(data_dir / f"mnist1d-{tag}-raw-train.csv", x, y)

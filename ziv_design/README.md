@@ -5,7 +5,8 @@ trial history: [../EXPERIMENT_LOG.md](../EXPERIMENT_LOG.md). Nothing here import
 `../src` — the root is shared with a partner, so this folder is self-contained and
 pinned.
 
-**Status: `test_qnn.py` passes (8/8). No sweep has been run yet.**
+**Status: `test_qnn.py` passes (10/10). The 2026-09-04 pilot is complete; see
+[PILOT_REPORT_2026-09-04.md](PILOT_REPORT_2026-09-04.md).**
 
 Verified environment: project-root `.venv`, Python 3.9.6, torch 2.8.0, numpy 2.0.2,
 matplotlib 3.9.4. These are *not* the versions pinned in `../requirements.txt`
@@ -57,8 +58,11 @@ Expect `40 -> 10 dims, 82.8% of variance kept`.
 ```
 
 Step 2 exists to answer whether steps 4–6 fit the budget **before** you start them. Read
-`wall_s` and `peak_mem_mb` in `results/sweep_qnn_noisy_pilot.csv` and extrapolate: cost
-is roughly linear in `B`, and a geometric sweep is dominated by its largest few points.
+`peak_mem_mb` and `estimated_full_wall_s` in
+`results/sweep_qnn_noisy_pilot.csv`. Pilot mode runs `pilot_n_epoch: 10` representative
+epochs and separately times training, then projects that portion to the configured
+500-epoch budget. Normal sweeps still run all 500 epochs. Cost is roughly linear in
+`B`, and a geometric sweep is dominated by its largest few points.
 
 ## Files
 
@@ -83,9 +87,12 @@ dense-matrix implementation, which is the point of writing that test.
 ## Memory
 
 Backprop through `B` blocks would store ~22 intermediate `(batch, 1024)` complex tensors
-per block: at `B=200`, `batch=500` that is roughly 9 GB. `checkpoint_blocks: true` stores
-only block boundaries and recomputes inside a block during backward, cutting it to
-~0.8 GB for ~1.3-2x extra forward compute. Leave it on.
+per block: at `B=200`, `batch=500` that is roughly 9 GB. `checkpoint_blocks: true`
+stores only block boundaries and recomputes inside a block during backward, cutting it
+to ~0.8 GB for ~1.3-2x extra forward compute. The pilot uses
+`checkpoint_min_blocks: 8`, so B=1 and B=4 avoid needless recomputation while deeper
+runs retain the memory protection. Re-run `test_qnn.py` if this threshold or the
+checkpoint implementation changes.
 
 CPU only. MPS support for complex tensors is unreliable; do not set a device without
 re-running `test_qnn.py`.
@@ -119,6 +126,16 @@ re-running `test_qnn.py`.
   is ambiguous between "no capacity" and "the optimizer is broken".
 - **Wall clock and peak memory per point**, because the compute budget is a named risk.
 - **Every CSV is flushed per row**, so a crash keeps everything already computed.
+- **Interrupted sweeps resume safely.** Completed `(size, seed)` rows are skipped, and
+  a metadata sidecar fingerprints the config, dataset, runtime, and relevant source
+  files so incompatible results cannot be silently mixed.
+- **Batch order has its own explicit seed.** It no longer depends on how many random
+  numbers model construction or future diagnostics happen to consume.
+- **Peak memory is sampled per run on every supported OS**, rather than using the
+  Unix-only cumulative process high-water mark (which failed on Windows and made later
+  sweep points inherit earlier peaks).
+- **The label-noise cache is keyed by the clean labels and written atomically**, so a
+  regenerated same-length dataset cannot silently reuse stale corruptions.
 
 ## Still to do
 

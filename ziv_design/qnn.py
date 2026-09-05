@@ -98,6 +98,7 @@ class QNN(nn.Module):
                                   * 2 * math.pi)
         self.beta = nn.Parameter(torch.tensor(beta_init, dtype=rdtype))
         self.register_buffer("signs", basis_signs(n_qubits, rdtype))
+        self.register_buffer("mean_sign", self.signs.mean(dim=1))
         self.register_buffer("cz", cz_ring_diag(n_qubits, rdtype))
 
     def _block_core(self, psi, theta_b, signs, cz, enc):
@@ -141,7 +142,8 @@ class QNN(nn.Module):
             else:
                 psi = self._block(psi, self.theta[b], enc, not last)
 
-        m = expect_z(psi, self.signs).mean(dim=1)
+        probabilities = psi.real.square() + psi.imag.square()
+        m = probabilities @ self.mean_sign
         return self.beta * torch.stack([m, -m], dim=1)
 
 

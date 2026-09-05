@@ -2,3 +2,4 @@
 numpy>=2.0
 torch>=2.4
 matplotlib>=3.8
+psutil>=5.9

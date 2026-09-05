@@ -11,6 +11,7 @@
   "clip_sigma": 3.0,
 
   "n_epoch": 500,
+  "pilot_n_epoch": 10,
   "batch_size": 500,
   "qnn_optimizer": "adam",
   "qnn_lr": 0.01,
@@ -22,6 +23,7 @@
   "seeds": [0, 1, 2],
   "dtype": "complex64",
   "checkpoint_blocks": true,
+  "checkpoint_min_blocks": 8,
   "grad_trace_every": 25,
 
   "grad_probe_inits": 100,

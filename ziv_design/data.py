@@ -5,6 +5,7 @@ imports from ../src. Hyperparameters are pinned to match src/double_descent.py.
 """
 
 import json
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +24,14 @@ def load_pca():
                 f"{p} missing — run ../src/generate_data.py then ../src/reduce_dim.py"
             )
         a = np.loadtxt(p, delimiter=",", skiprows=1)
-        return a[:, :-1].astype("float64"), a[:, -1].astype("int64")
+        x, y = a[:, :-1].astype("float64"), a[:, -1].astype("int64")
+        if not np.isfinite(x).all():
+            raise ValueError(f"{p} contains non-finite features")
+        if not np.array_equal(a[:, -1], y):
+            raise ValueError(f"{p} contains non-integer labels")
+        if ((y < 0) | (y >= CONFIG["n_classes"])).any():
+            raise ValueError(f"{p} contains labels outside [0, {CONFIG['n_classes']})")
+        return x, y
 
     x, y = read(CONFIG["train_csv"])
     x_test, y_test = read(CONFIG["test_csv"])
@@ -39,7 +47,9 @@ def noisy_labels(y):
     regenerating would silently drift if any RNG call order ever changes.
     """
     RESULTS.mkdir(exist_ok=True)
-    cache = RESULTS / f"labels_noisy_p{CONFIG['label_noise']}_s{CONFIG['noise_seed']}.npy"
+    source_id = hashlib.sha256(np.ascontiguousarray(y).tobytes()).hexdigest()[:16]
+    cache = RESULTS / (f"labels_noisy_p{CONFIG['label_noise']}_"
+                       f"s{CONFIG['noise_seed']}_{source_id}.npy")
     if cache.exists():
         out = np.load(cache)
         if len(out) != len(y):
@@ -50,7 +60,10 @@ def noisy_labels(y):
     out = y.copy()
     flip = rng.random(len(y)) < CONFIG["label_noise"]
     out[flip] = rng.integers(0, CONFIG["n_classes"], flip.sum())
-    np.save(cache, out)
+    tmp = cache.with_suffix(".tmp")
+    with open(tmp, "wb") as f:
+        np.save(f, out)
+    tmp.replace(cache)
     print(f"wrote {cache.name}: {(out != y).mean():.1%} of labels actually changed")
     return out
 

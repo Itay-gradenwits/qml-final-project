@@ -1,0 +1,2 @@
+size,n_params,seed,train_err,test_err,train_loss,final_grad_norm,beta,interpolates,wall_s,peak_mem_mb
+1,21,0,31.75,25.71,6.019680e-01,4.838058e-02,5.3037,0,289.7,334

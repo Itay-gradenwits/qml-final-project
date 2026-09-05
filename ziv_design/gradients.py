@@ -79,7 +79,7 @@ def grad_norm(model, x, y, loss_fn=None):
     loss.backward()
     sq = sum(float((p.grad ** 2).sum()) for p in model.parameters() if p.grad is not None)
     model.zero_grad(set_to_none=True)
-    return sq ** 0.5, float(loss)
+    return sq ** 0.5, float(loss.detach())
 
 
 def write_probe_csv(path, rows):
